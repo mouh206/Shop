@@ -109,6 +109,7 @@ body{background:var(--bg);padding:14px 14px 28px}nav,#ttl,#sub{display:none}
 .own-sw button{flex:1;background:none!important;color:var(--ink)!important;border-radius:10px;padding:10px 6px;font-weight:700}
 .own-sw button.on{background:var(--gold)!important;color:#fff!important}
 .bdg{background:#E11D48;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-inline-start:4px}
+.xt{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.xw{position:relative;display:inline-block}.xw button{position:absolute;top:-6px;left:-6px;padding:2px 7px!important}
 @media print{body *{visibility:hidden}#plist,#plist *{visibility:visible}#plist,#invp{position:absolute;top:0;right:0}#invp,#invp *{visibility:visible}.lb{border:1px solid #000;break-inside:avoid}}
 </style>
 </head>
@@ -142,7 +143,7 @@ const pf=(b,s,q)=>(s-b)*q;
 const profTag=(b,s)=>{const d=s-b;return `<span class="tag ${d<0?'bad':''}">${d<0?'خسارة':'ربح'} ${n(Math.abs(d))} د.ج</span>`};
 
 function go(t){toggleSide(false);$('#ov').classList.remove('show');if(t!=='sale')stopScan();tab=t;arm=null;editId=null;msg();render()}
-function render(){tmpImg=null;
+function render(){tmpImg=null;tmpX=[];
   $('#ttl').textContent=S.shop;
   const names={exp:'تسجيل المصاريف',lab:'طباعة ملصقات الأسعار',home:'لوحة التحكم',stock:'المنتجات والأسعار',sale:'تسجيل عملية بيع',ship:'طلبات التوصيل'};
   $('#sub').textContent=names[tab];
@@ -205,7 +206,7 @@ home:()=>{
 <div class="acts"><button class="sec" onclick="restore()">استرجاع من النص</button><button onclick="dlBackup()">حفظ نسخة كملف في الهاتف</button></div>
 <div class="lbl" style="margin-top:10px">استرجاع من ملف نسخة احتياطية</div><input type="file" accept=".json,application/json" onchange="loadFile(this)"></div>`},
 lab:()=>S.p.length?S.p.map(p=>`<div class="card top"><div><b>${esc(p.name)}</b><div class="lbl">${n(p.sell)} د.ج &nbsp; رقم ${p.code}</div></div><button onclick="label('${p.id}')">عمل ملصق</button></div>`).join(''):'<div class="card">لا توجد منتجات بعد. اذهب إلى تبويب المخزون وأضف منتجاً أولاً، ثم ارجع هنا.</div>',
-stock:()=>S.p.length?'<div class="pgrid">'+S.p.map(p=>`<div class="card"><div class="prow">${p.img?`<img class="pimg" src="${p.img}" onclick="zoomImg('${p.id}')">`:'<div class="pimg pnone">🪴</div>'}<div class="pcol"><div class="top"><b>${esc(p.name)}</b>${profTag(p.buy,p.sell)}</div>
+stock:()=>S.p.length?'<div class="pgrid">'+S.p.map(p=>`<div class="card"><div class="prow">${p.img?`<img class="pimg" src="${p.img}" data-pid="${p.id}" onclick="zoomImg('${p.id}')">`:'<div class="pimg pnone">🪴</div>'}<div class="pcol"><div class="top"><b>${esc(p.name)}</b>${profTag(p.buy,p.sell)}</div>
 <div class="lbl">شراء ${n(p.buy)} د.ج &nbsp; بيع ${n(p.sell)} د.ج &nbsp; رقم ${p.code}</div>
 ${p.bd?`<div class="lbl">تاريخ الشراء: ${p.bd}</div>`:''}${(x=>x?`<div class="lbl">آخر بيع: ${x.date}</div>`:'')(S.s.find(s=>s.pid===p.id))}
 <div class="acts"><button class="sec sm" onclick="adj('${p.id}',-1)">−</button><b>${p.qty}</b><button class="sec sm" onclick="adj('${p.id}',1)">+</button>
@@ -221,7 +222,7 @@ ship:()=>{
   return stats()+ch+(a.length?a.map(d=>`<div class="card" style="${late(d)?'border-color:var(--bad)':''}"><div class="top"><b>${esc(d.cust)}</b><span class="tag ${d.st==='ret'||late(d)?'bad':''}">${late(d)?'متأخر '+age(d)+' أيام':ST[d.st]}</span></div>
 <div class="lbl">${d.ph?`<a href="tel:${esc(d.ph)}" style="color:inherit">${esc(d.ph)}</a> &nbsp; `:''}${esc(d.wil)}</div>
 <div>${esc(d.name)} × ${d.qty} &nbsp; <b>${n(d.sell*d.qty)} د.ج</b></div>
-<div class="lbl">${esc(d.co)} &nbsp; ${esc(d.trk)} &nbsp; ${d.date}</div>
+<div class="lbl">${esc(d.co)} &nbsp; ${esc(d.trk)} &nbsp; ${d.date}${d.fee?` — ${d.ty==='d'?'مكتب':'منزل'}: ${n(d.fee)} د.ج${d.fs?' (على المحل)':' (على الزبون)'}`:''}</div>
 <div class="acts"><select style="width:auto;margin:0" onchange="setSt('${d.id}',this.value)">${Object.keys(ST).map(k=>`<option value="${k}" ${k===d.st?'selected':''}>${ST[k]}</option>`).join('')}</select>
 ${shipExtra(d)}<button class="sm" data-ic="1" onclick="shipSlip('${d.id}')">🖨️ ورقة التوصيل</button><button class="dng sm" onclick="delShip('${d.id}')">${arm===d.id?'تأكيد الحذف':'حذف'}</button></div></div>`).join(''):'<p class="sub">لا توجد طلبات.</p>')}
 };
@@ -230,8 +231,8 @@ ${shipExtra(d)}<button class="sm" data-ic="1" onclick="shipSlip('${d.id}')">🖨
 function saveP(){
   const name=v('pn'),buy=parseFloat(v('pb')),sell=parseFloat(v('ps')),qty=parseInt(v('pq')||'0');
   if(!name||isNaN(buy)||isNaN(sell)){msg('أدخل الاسم وسعر الشراء وسعر البيع.');return}
-  if(editId){const o=S.p.find(x=>x.id===editId),old=o.qty;Object.assign(o,{name,buy,sell,qty:qty||0,own:o.own||cw});if((qty||0)>old)o.bd=today();if(tmpImg)o.img=tmpImg}
-  else S.p.unshift({id:uid(),code:nextCode(),name,buy,sell,qty:qty||0,bd:today(),img:tmpImg||'',own:cw});
+  if(editId){const o=S.p.find(x=>x.id===editId),old=o.qty;Object.assign(o,{name,buy,sell,qty:qty||0,own:o.own||cw});if((qty||0)>old)o.bd=today();if(tmpImg)o.img=tmpImg;if(tmpX.length)o.imgs=(o.imgs||[]).concat(tmpX).slice(0,4)}
+  else S.p.unshift({id:uid(),code:nextCode(),name,buy,sell,qty:qty||0,bd:today(),img:tmpImg||'',own:cw,imgs:tmpX.slice(0,4)});
   editId=null;save();msg();render()
 }
 function adj(id,d){const p=S.p.find(x=>x.id===id);p.qty=Math.max(0,p.qty+d);save();fill()}
@@ -252,7 +253,7 @@ function addShip(prt){
   if(!v('dc')||!p||!(q>0)||isNaN(pr)){msg('أدخل اسم الزبون والمنتج والكمية.');return}
   if(q>p.qty){msg('الكمية أكبر من المتوفر في المخزون.');return}
   p.qty-=q;
-  S.d.unshift({id:uid(),ts:Date.now(),cust:v('dc'),ph:v('dph'),wil:v('dw'),co:v('dco'),trk:v('dt'),com:v('dcm'),addr:v('dad'),pid:p.id,name:p.name,qty:q,buy:p.buy,sell:pr,own:ownOf(p),st:'pend',rest:false,date:today()});if(prt){const nid=S.d[0].id;setTimeout(()=>shipSlip(nid),50)}
+  S.d.unshift({id:uid(),ts:Date.now(),cust:v('dc'),ph:v('dph'),wil:v('dw'),co:v('dco'),trk:v('dt'),com:v('dcm'),addr:v('dad'),ty:v('dty'),fee:Number(v('dfe'))||0,fs:!!($('#dfs')&&$('#dfs').checked),pid:p.id,name:p.name,qty:q,buy:p.buy+(($('#dfs')&&$('#dfs').checked)?(Number(v('dfe'))||0)/q:0),sell:pr,own:ownOf(p),st:'pend',rest:false,date:today()});if(prt){const nid=S.d[0].id;setTimeout(()=>shipSlip(nid),50)}
   save();msg();render()
 }
 function setSt(id,st){
@@ -454,7 +455,7 @@ function decor(){
 if(typeof MutationObserver!=='undefined'){new MutationObserver(()=>decor()).observe(document.body,{childList:true,subtree:true});decor()}
 function shipSlip(id){
   const d=S.d.find(x=>x.id===id);if(!d)return;
-  const tot=d.wt||d.sell*d.qty,row=(a,b)=>b?`<tr><td style="padding:3px 0;color:#555;width:38%">${a}</td><td><b>${esc(b)}</b></td></tr>`:'';
+  const tot=codOf(d),row=(a,b)=>b?`<tr><td style="padding:3px 0;color:#555;width:38%">${a}</td><td><b>${esc(b)}</b></td></tr>`:'';
   $('#box').innerHTML=`<div id="invp" style="background:#fff;color:#000;padding:14px;border-radius:8px;font-size:15px"><div style="text-align:center"><b style="font-size:20px">${esc(S.shop)}</b><div>ورقة توصيل</div><div style="font-size:13px">${d.date}</div></div>
 <table style="width:100%;border-collapse:collapse;margin-top:10px">${row('الزبون',d.cust)}${row('الهاتف',d.ph)}${row('الولاية',d.wil)}${row('شركة التوصيل',d.co)}${row('رقم التتبع',d.trk)}${row('المنتج',d.name+' × '+d.qty)}</table>
 ${d.trk?'<svg class="bc2" style="width:100%;height:56px;margin-top:6px"></svg>':''}
@@ -474,7 +475,7 @@ function shipImg(id){
   x.fillRect(20,134,W-40,2);let y=176;
   rows.forEach(r=>{F(400,20);x.fillStyle='#555';x.textAlign='right';x.fillText(r[0],W-24,y);F(700,22);x.fillStyle='#000';x.fillText(String(r[1]),W-190,y,360);y+=40});
   if(d.trk){const bc=document.createElement('canvas');try{JsBarcode(bc,String(d.trk),{format:'CODE128',height:50,width:2,displayValue:true,fontSize:16,margin:8,background:'#fff'});const w=Math.min(W-40,bc.width),h=Math.min(90,bc.height*w/bc.width);x.drawImage(bc,(W-w)/2,y-10,w,h);y+=h}catch(e){}}
-  x.fillRect(20,y+4,W-40,2);F(800,26);x.textAlign='right';x.fillText('المبلغ المطلوب تحصيله: '+n(d.wt||d.sell*d.qty)+' د.ج',W-24,y+44);
+  x.fillRect(20,y+4,W-40,2);F(800,26);x.textAlign='right';x.fillText('المبلغ المطلوب تحصيله: '+n(codOf(d))+' د.ج',W-24,y+44);
   F(400,18);x.fillText('توقيع المستلم: ..............................',W-24,y+100);
   $('#limg').innerHTML='<img alt="slip" src="'+cv.toDataURL('image/png')+'" style="width:100%;border:1px solid var(--line);margin-top:8px"><p class="lbl">اضغط مطوّلاً على الصورة واحفظها ثم أرسلها أو اطبعها.</p>';
 }
@@ -482,7 +483,7 @@ function shipImg(id){
 function waUrl(d,k){
   let p=String(d.ph||'').replace(/\D/g,'');
   if(p.startsWith('00'))p=p.slice(2);else if(p[0]==='0')p='213'+p.slice(1);
-  const tot=n(d.wt||d.sell*d.qty);
+  const tot=n(codOf(d));
   const t=k==='c'?`السلام عليكم ${d.cust}، معك ${S.shop}.\nتم تسجيل طلبك: ${d.name} × ${d.qty}\nالمبلغ المطلوب: ${tot} د.ج\nالولاية: ${d.wil||''}\nنرجو تأكيد الطلب بالرد بكلمة «نعم» ليتم شحنه، وشكراً لثقتك.`:`السلام عليكم ${d.cust}، تم شحن طلبك عبر ${d.co}.\nرقم التتبع: ${d.trk||'-'}\nالمبلغ عند الاستلام: ${tot} د.ج. شكراً لك.`;
   return 'https://wa.me/'+p+'?text='+encodeURIComponent(t);
 }
@@ -534,7 +535,7 @@ async function yalCreate(id){
   if(!d.com||!d.wil||!d.ph){msg('أكمل الهاتف والولاية والبلدية في الطلب أولاً.');return}
   msg('جارٍ إنشاء الشحنة...');
   try{
-    const r=await api(c,'/api/ship',{method:'POST',body:JSON.stringify({order_id:'SHOP-'+d.id,name:d.cust,phone:d.ph,address:d.addr||'',commune:d.com,wilaya:d.wil,product:d.name+' x'+d.qty,price:Math.round(d.wt||d.sell*d.qty)})});
+    const r=await api(c,'/api/ship',{method:'POST',body:JSON.stringify({order_id:'SHOP-'+d.id,name:d.cust,phone:d.ph,address:d.addr||'',commune:d.com,wilaya:d.wil,product:d.name+' x'+d.qty,price:Math.round(codOf(d))})});
     const j=await r.json();
     if(j.ok){d.trk=j.tracking;d.ytrk=true;d.label=j.label||'';d.st='new';save();msg('تم إنشاء الشحنة: '+j.tracking);fill()}
     else msg('فشل إنشاء الشحنة: '+(j.error||'خطأ غير معروف'));
@@ -628,7 +629,7 @@ async function webSync(silent){
       (o.order_items||[]).forEach((it,k)=>{
         const p=S.p.find(x=>String(x.code)===String(it.product_code));
         if(p)p.qty=Math.max(0,p.qty-it.qty);else missing++;
-        S.d.unshift({id:uid(),ts:Date.now(),cust:o.customer_name,ph:o.phone,wil:o.wilaya||'',com:o.commune||'',addr:o.address||'',co:'Yalidine',trk:'',pid:p?p.id:'',name:it.name,qty:it.qty,buy:p?p.buy:0,sell:Number(it.price),st:'pend',rest:false,date:today(),wo:o.id,wt:Number(o.total),src:'web',own:p?ownOf(p):'m',skip:k>0});
+        S.d.unshift({id:uid(),ts:Date.now(),cust:o.customer_name,ph:o.phone,wil:o.wilaya||'',com:o.commune||'',addr:o.address||'',co:'ZR Express',trk:'',pid:p?p.id:'',name:it.name,qty:it.qty,buy:p?p.buy:0,sell:Number(it.price),st:'pend',rest:false,date:today(),wo:o.id,wt:Number(o.total),src:'web',own:p?ownOf(p):'m',fee:k===0?(Number(o.shipping_fee)||0):0,ty:o.shipping_type==='desk'?'d':'h',fs:false,skip:k>0});
       });
       added++;
     }
@@ -639,14 +640,20 @@ async function webSync(silent){
     if(S.p.length){
       var imgFail=0;
       for(const p of S.p){if(p.img){try{await upImg(c,p)}catch(e){imgFail++}}}
-      const mkp=p=>{const o={code:String(p.code),name:p.name,price:p.sell,stock:p.qty,active:true,updated_at:new Date().toISOString()};if(p.imgu)o.image_url=p.imgu;return o};
+      for(const p of S.p){if(p.imgs&&p.imgs.length){try{await upX(c,p)}catch(e){imgFail++}}else if(p.xu&&p.xu.length){p.xu=[];p.xh=[]}}
+      var withImgs=true;
+      const mkp=p=>{const o={code:String(p.code),name:p.name,price:p.sell,stock:p.qty,active:true,updated_at:new Date().toISOString()};if(p.imgu)o.image_url=p.imgu;if(withImgs)o.images=p.xu||[];return o};
       const withI=S.p.filter(p=>p.imgu).map(mkp),noI=S.p.filter(p=>!p.imgu).map(mkp);
       const post=b=>wapi(c,'products?on_conflict=code',{method:'POST',body:JSON.stringify(b),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
-      let pu=noI.length?await post(noI):{ok:true};
-      if(pu.ok&&withI.length)pu=await post(withI);
+      const run=async()=>{const A=S.p.filter(p=>!p.imgu).map(mkp),B=S.p.filter(p=>p.imgu).map(mkp);let r={ok:true};if(A.length)r=await post(A);if(r.ok&&B.length)r=await post(B);return r};
+      let pu=await run();
+      if(!pu.ok&&pu.status===400&&withImgs){withImgs=false;pu=await run()}
+      
       if(!pu.ok)throw new Error('رفع المنتجات '+pu.status);
     }
-    wlast=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(imgFail?' — تعذّر رفع '+imgFail+' صورة':'');
+    var rateFail=false;
+    try{const zh=imgHash(JSON.stringify(zrt()));if(S.zrh!==zh){const rp=await wapi(c,'shipping_rates?on_conflict=wilaya_id',{method:'POST',body:JSON.stringify(zrt().map(r=>({wilaya_id:r[0],name_fr:r[1],name_ar:r[2],home:r[3],desk:r[4],updated_at:new Date().toISOString()}))),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});if(rp.ok)S.zrh=zh;else rateFail=true}}catch(e){rateFail=true}
+    wlast=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rateFail?' — تعذّر رفع التسعيرة':'')+(imgFail?' — تعذّر رفع '+imgFail+' صورة':'');
     save();
     if(!silent||added){render();msg(added?`تم جلب ${added} طلب جديد من المتجر ورفع المخزون.${missing?' تنبيه: '+missing+' منتج غير مطابق بالرمز.':''}`:'لا طلبات جديدة. تم رفع المنتجات والمخزون.')}
   }catch(e){if(!silent)msg('تعذّرت المزامنة: '+e.message)}
@@ -768,6 +775,107 @@ drawNav=function(){
   side.innerHTML=side.innerHTML.replace('<div class="sg">',ownSw()+'<div class="sg">');
   top.innerHTML+=`<span class="pill on" style="margin-inline-start:auto"><i></i>${esc(oName(cw))}</span>`;
 };
+/* ---------- ZR Express tariff + delivery fees ---------- */
+const ZRT0=[[1,'ADRAR','أدرار',1400,980,250],[2,'CHLEF','الشلف',900,530,200],[3,'LAGHOUAT','الأغواط',950,680,200],[4,'OUM EL BOUAGHI','أم البواقي',650,530,200],[5,'BATNA','باتنة',800,530,200],[6,'BEJAIA','بجاية',900,530,200],[7,'BISKRA','بسكرة',950,680,200],[8,'BECHAR','بشار',1350,730,200],[9,'BLIDA','البليدة',850,530,200],[10,'BOUIRA','البويرة',900,530,200],[11,'TAMANRASSET','تمنراست',1600,1130,250],[12,'TEBESSA','تبسة',500,380,200],[13,'TLEMCEN','تلمسان',950,580,200],[14,'TIARET','تيارت',900,530,200],[15,'TIZI OUZOU','تيزي وزو',900,530,200],[16,'ALGER','الجزائر',700,530,200],[17,'DJELFA','الجلفة',950,630,200],[18,'JIJEL','جيجل',850,530,200],[19,'SETIF','سطيف',850,530,200],[20,'SAIDA','سعيدة',950,580,200],[21,'SKIKDA','سكيكدة',900,530,200],[22,'SIDI BEL ABBES','سيدي بلعباس',900,530,200],[23,'ANNABA','عنابة',750,530,200],[24,'GUELMA','قالمة',750,530,200],[25,'CONSTANTINE','قسنطينة',800,530,200],[26,'MEDEA','المدية',900,530,200],[27,'MOSTAGANEM','مستغانم',900,530,200],[28,"M'SILA",'المسيلة',950,580,200],[29,'MASCARA','معسكر',900,530,200],[30,'OUARGLA','ورقلة',1000,680,200],[31,'ORAN','وهران',900,530,200],[32,'EL BAYADH','البيض',1100,680,200],[34,'BORDJ BOU ARRERIDJ','برج بوعريريج',850,530,200],[35,'BOUMERDES','بومرداس',850,530,200],[36,'EL TARF','الطارف',800,530,200],[38,'TISSEMSILT','تيسمسيلت',950,530,200],[39,'EL OUED','الوادي',950,680,200],[40,'KHENCHELA','خنشلة',750,530,200],[41,'SOUK AHRAS','سوق أهراس',750,530,200],[42,'TIPAZA','تيبازة',850,530,200],[43,'MILA','ميلة',850,530,200],[44,'AIN DEFLA','عين الدفلى',950,530,200],[45,'NAAMA','النعامة',1300,680,200],[46,'AIN TEMOUCHENT','عين تموشنت',900,530,200],[47,'GHARDAIA','غرداية',950,680,200],[48,'RELIZANE','غليزان',900,530,200],[49,'TIMIMOUN','تيميمون',1400,980,250],[51,'OULED DJELLAL','أولاد جلال',950,680,200],[52,'BENI ABBES','بني عباس',1200,980,250],[53,'IN SALAH','عين صالح',1600,1130,250],[54,'IN GUEZZAM','عين قزام',1600,null,250],[55,'TOUGGOURT','توقرت',950,null,200],[57,'EL MEGHAIER','المغير',950,680,200],[58,'EL MENIA','المنيعة',1000,680,200]];
+const zrt=()=>S.zrt||(S.zrt=JSON.parse(JSON.stringify(ZRT0)));
+const nz=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^a-z0-9ء-ي]/g,'');
+function findZr(q){
+  const k=nz(q);if(!k)return null;const T=zrt();
+  return T.find(r=>String(r[0])===String(q).trim())||T.find(r=>nz(r[1])===k||nz(r[2])===k)||T.find(r=>nz(r[1]).startsWith(k)||nz(r[2]).startsWith(k))||null;
+}
+const codOf=d=>(d.wt||d.sell*d.qty)+((d.fee&&!d.fs)?d.fee:0);
+function zrFee(){
+  const co=$('#dco')&&$('#dco').value,inf=$('#zrinfo');
+  if(!inf)return;
+  if(co!=='ZR Express'){inf.textContent='';return}
+  const r=findZr(v('dw'));
+  if(!r){inf.textContent='اختر الولاية من القائمة لتظهر رسوم ZR Express.';return}
+  inf.textContent=`مكتب: ${r[4]==null?'غير متوفر':n(r[4])+' د.ج'} — منزل: ${n(r[3])} د.ج — مرتجع: ${n(r[5])} د.ج`;
+  const f=$('#dty').value==='d'?r[4]:r[3];
+  if(f==null){$('#dfe').value='';inf.textContent+=' (المكتب غير متوفر لهذه الولاية)';return}
+  $('#dfe').value=f;
+}
+function setWlist(){const w=$('#dw');if(w&&w.setAttribute)w.setAttribute('list',$('#dco').value==='ZR Express'?'zl':'wl')}
+const _fsh3=forms.ship;
+forms.ship=function(){
+  const zl=`<datalist id="zl">${zrt().map(r=>`<option value="${esc(r[2])}">${esc(r[1])}</option>`).join('')}</datalist>`;
+  const extra=`<div class="row"><select id="dty" onchange="zrFee()"><option value="d">توصيل إلى مكتب (Stop Desk)</option><option value="h" selected>توصيل إلى المنزل</option></select><input id="dfe" type="number" inputmode="numeric" placeholder="رسوم التوصيل"></div><label class="lbl"><input type="checkbox" id="dfs" style="width:auto;margin:0 6px">رسوم التوصيل على المحل (توصيل مجاني للزبون)</label><div id="zrinfo" class="lbl" style="margin-bottom:8px"></div>${zl}\n`;
+  return _fsh3.apply(this,arguments).replace('id="dco"','id="dco" onchange="setWlist();zrFee()"').replace('id="dw" list="wl" onchange="loadCommunes()"','id="dw" list="wl" oninput="zrFee()" onchange="loadCommunes();zrFee()"').replace('<select id="dp"',extra+'<select id="dp"');
+};
+/* tariff screen */
+let zq='';
+forms.zr=()=>`<div class="card"><b>تسعيرة ZR Express</b><div class="lbl">من تبسة — بدون ضريبة (HT). الأرقام مقروءة من صورة التسعيرة، راجعها وعدّل أي رقم خاطئ.</div><input id="zs" placeholder="ابحث عن ولاية..." value="${esc(zq)}" oninput="zq=this.value;fill()"></div>`;
+lists.zr=()=>{
+  const k=nz(zq),T=zrt().filter(r=>!k||nz(r[1]).includes(k)||nz(r[2]).includes(k)||String(r[0])===zq.trim());
+  const inp=(r,i)=>`<input type="number" inputmode="numeric" value="${r[i]==null?'':r[i]}" placeholder="—" onchange="zrSet(${r[0]},${i},this.value)" style="margin:0;padding:8px">`;
+  const g='display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)';
+  return `<div class="card"><div class="lbl" style="${g}"><span>الولاية</span><span>مكتب</span><span>منزل</span><span>مرتجع</span></div>`+T.map(r=>`<div style="${g}"><b>${r[0]} ${esc(r[2])}<div class="lbl">${esc(r[1])}</div></b>${inp(r,4)}${inp(r,3)}${inp(r,5)}</div>`).join('')+`</div><h2>إضافة ولاية ناقصة</h2><div class="card"><div class="row"><input id="zn" type="number" placeholder="الرقم"><input id="za" placeholder="الاسم بالعربية"></div><input id="zf" placeholder="الاسم بالفرنسية (اختياري)"><div class="row"><input id="zd" type="number" placeholder="مكتب"><input id="zh" type="number" placeholder="منزل"><input id="zrr" type="number" placeholder="مرتجع"></div><button onclick="addZr()">حفظ الولاية</button></div>`;
+};
+function zrSet(id,i,val){const r=zrt().find(x=>x[0]===id);if(!r)return;r[i]=val===''?null:Number(val);save();msg('تم الحفظ.')}
+function addZr(){
+  const id=parseInt(v('zn')),ar=v('za'),fr=v('zf')||ar,h=Number(v('zh')),d=v('zd')===''?null:Number(v('zd')),rt=Number(v('zrr'))||200;
+  if(!id||!ar||!h){msg('اكتب الرقم والاسم وسعر المنزل.');return}
+  const T=zrt(),e=T.find(x=>x[0]===id);
+  if(e){e[1]=fr;e[2]=ar;e[3]=h;e[4]=d;e[5]=rt}else{T.push([id,fr,ar,h,d,rt]);T.sort((a,b)=>a[0]-b[0])}
+  save();msg('تم الحفظ.');render();
+}
+SEC[2][1].push(['zr','تسعيرة التوصيل','truck']);
+/* ---------- gallery: main + extra photos, auto-slide every 2s ---------- */
+let zg={id:'',i:0,t:null},tmpX=[];
+const gal=p=>[p.img].concat(p.imgs||[]).filter(Boolean);
+function zgStop(){if(zg.t){clearInterval(zg.t);zg.t=null}}
+function zgTick(){const p=S.p.find(x=>x.id===zg.id);if(!p||!$('#ov').classList.contains('show')){zgStop();return}zoomImg(zg.id,zg.i+1)}
+function zgAuto(id){if(zg.t)zgStop();else zg.t=setInterval(zgTick,2000);zoomImg(id,zg.i)}
+zoomImg=function(id,i){
+  const p=S.p.find(x=>x.id===id);if(!p)return;const G=gal(p);if(!G.length)return;
+  const first=zg.id!==id||i===undefined;
+  if(zg.id!==id){zgStop();zg.id=id;zg.i=0}
+  if(i!==undefined)zg.i=((i%G.length)+G.length)%G.length;
+  if(first&&i===undefined&&S.auto&&G.length>1&&!zg.t)zg.t=setInterval(zgTick,2000);
+  const click=G.length>1?`zoomImg('${id}',${zg.i+1})`:`$('#ov').classList.remove('show')`;
+  $('#box').innerHTML=`<img id="zimg" src="${G[zg.i]}" style="width:100%;max-height:68vh;object-fit:contain;border-radius:12px;background:#fff" onclick="${click}"><p><b>${esc(p.name)}</b><br>${n(p.sell)} د.ج</p>`+(G.length>1?`<div class="acts"><button class="sec sm" data-ic="1" onclick="zoomImg('${id}',${zg.i-1})">›</button><span class="lbl" style="text-align:center">${zg.i+1} / ${G.length}</span><button class="sec sm" data-ic="1" onclick="zoomImg('${id}',${zg.i+1})">‹</button><button class="sm" data-ic="1" onclick="zgAuto('${id}')">${zg.t?'⏸ إيقاف':'▶ تشغيل تلقائي'}</button></div>`:'')+`<div class="acts"><button class="sec" data-ic="1" onclick="zgStop();$('#ov').classList.remove('show')">إغلاق</button></div>`;
+  $('#ov').classList.add('show');
+};
+function pickX(inp){
+  [...inp.files].slice(0,4).forEach(f=>{const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+    const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    if(tmpX.length<4){tmpX.push(c.toDataURL('image/jpeg',0.7));xPrev()}};im.src=rd.result};rd.readAsDataURL(f)});
+  inp.value='';
+}
+function xPrev(){const e=$('#xprev');if(e)e.innerHTML=tmpX.map(u=>`<img class="xt" src="${u}">`).join('')}
+function delX(id,i){const p=S.p.find(x=>x.id===id);if(!p||!p.imgs)return;p.imgs.splice(i,1);save();render()}
+const _fsx=forms.stock;
+forms.stock=function(){
+  const e=S.p.find(x=>x.id===editId)||{};
+  const ex=(e.imgs||[]).map((u,i)=>`<span class="xw"><img class="xt" src="${u}"><button class="dng sm" data-ic="1" onclick="delX('${e.id}',${i})">✕</button></span>`).join('');
+  const blk=`<div class="lbl" style="margin-top:6px">صور إضافية (حتى 4) تظهر مع الصورة الرئيسية</div><div class="acts" style="margin:0 0 6px">${ex}</div><div id="xprev" class="acts" style="margin:0 0 6px"></div><label class="bl sec" data-ic="1">➕ إضافة صور<input type="file" accept="image/*" multiple hidden onchange="pickX(this)"></label>`;
+  return _fsx.apply(this,arguments).replace('<input id="pn"',blk+'<input id="pn"');
+};
+function imgCard(){
+  return `<h2>الصور</h2><div class="card"><label class="lbl" style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:auto;margin:0" ${S.auto?'checked':''} onchange="setAuto(this.checked)"> تحريك صور المنتج تلقائياً كل ثانيتين (البطاقات ونافذة التكبير)</label></div>`;
+}
+function setAuto(b){S.auto=b;save();msg('تم الحفظ.')}
+const _ls4=lists.set;lists.set=()=>_ls4()+imgCard();
+setInterval(()=>{
+  if(!S.auto||!document.querySelectorAll)return;
+  document.querySelectorAll('img[data-pid]').forEach(im=>{const p=S.p.find(x=>x.id===im.dataset.pid);if(!p)return;const G=gal(p);if(G.length<2)return;const k=((+im.dataset.k||0)+1)%G.length;im.dataset.k=k;im.src=G[k]});
+},2000);
+async function upX(c,p){
+  const out=[],nh=[],ph=p.xh||[],pu=p.xu||[];
+  for(let i=0;i<p.imgs.length;i++){
+    const u=p.imgs[i],h=imgHash(u);
+    if(ph[i]===h&&pu[i]){out.push(pu[i]);nh.push(h);continue}
+    const blob=await (await fetch(u)).blob();
+    if(!wtok)await wlogin(c);
+    const path=String(p.code)+'-'+(i+1)+'.jpg';
+    const go=()=>fetch(wbase(c)+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+wtok,'x-upsert':'true','Content-Type':blob.type||'image/jpeg'},body:blob});
+    let r=await go();if(r.status===401){await wlogin(c);r=await go()}
+    if(!r.ok)throw new Error('upload '+r.status);
+    out.push(wbase(c)+'/storage/v1/object/public/product-images/'+path+'?v='+h);nh.push(h);
+  }
+  p.xu=out;p.xh=nh;return out;
+}
 function dlBackup(){
   const b=new Blob([JSON.stringify(S)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);
